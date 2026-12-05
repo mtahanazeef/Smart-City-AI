@@ -1,0 +1,207 @@
+
+======================================================================
+MODULE 1: Intelligent agents and knowledge representation
+======================================================================
+Traffic condition Simple Reflex Agent Model-Based Reflex Agent Goal-Based Agent Utility-Based Agent
+      Low traffic                 15s                      15s              30s                 15s
+   Medium traffic                 30s                      40s              60s                 30s
+     High traffic                 60s                      60s              60s                 60s
+Emergency vehicle                 90s                      90s              90s                 90s
+
+Knowledge base inference (facts + rules):
+  rain & rush_hour  =>  heavy_congestion
+  accident_on_road  =>  road_blocked
+  road_blocked  =>  reroute_needed
+  heavy_congestion  =>  extend_green_time
+  ambulance_nearby  =>  give_signal_priority
+
+Course topics:
+  - What is AI?: Building systems that perceive, reason, learn and act to achieve goals.
+  - History: 1950 Turing's paper; 1956 Dartmouth workshop; expert systems in the 1980s; machine learning boom in the 1990s-2000s; deep learning since 2012.
+  - Turing Machine / Test: Turing machine: abstract model of computation. Turing Test: a machine passes if a human judge cannot tell it from a person in conversation.
+  - Weak vs Strong AI: Weak AI solves one task (our traffic system). Strong AI would match general human ability.
+  - Neat vs Scruffy AI: Neat: clean formal logic and provable methods. Scruffy: ad-hoc, pragmatic, whatever works (e.g. heuristics, neural nets).
+  - GOFAI: Good Old-Fashioned AI: symbolic rules and search, as in our expert system and A*.
+  - Artificial Life: Wet life (biochemistry), hard life (robots/hardware), soft life (software simulations).
+  - AI paradigms used here: Symbolic (search, rules, fuzzy) + statistical (SVM, ANN) + learning from reward (Q-learning).
+
+======================================================================
+MODULE 2: Uninformed search (BFS / DFS / UCS) on the city map
+======================================================================
+Algorithm           Route  Edges  Cost (min)  Nodes expanded
+      BFS       A-B-D-F-G      4       27.68              10
+      DFS A-B-D-E-C-J-H-G      7       68.38               8
+      UCS       A-C-E-F-G      4       27.35              10
+[saved] outputs/m02_routes.png
+
+Vacuum world: start (A,dirty,dirty) -> actions ['Suck', 'Right', 'Suck'] -> ('B', False, False)
+
+======================================================================
+MODULE 3: Adversarial search (Minimax vs Alpha-Beta)
+======================================================================
+Traffic duel : {"minimax": {"value": 8.0, "move": 60, "nodes": 121, "ms": 0.5}, "alphabeta": {"value": 8.0, "move": 60, "nodes": 117, "ms": 0.62}, "saved_pct": 3.3}
+
+Game tree (green times in seconds; X = pruned):
+MAX node, value = 8.0
+    [20] MIN node, value = -10.0
+        [20] MAX node, value = 4.0  (subtree hidden)
+        [40] MAX node, value = -6.0  (subtree hidden)
+        [60] MAX node, value = -10.0  (subtree hidden)
+    [40] MIN node, value = 0.0
+        [20] MAX node, value = 14.0  (subtree hidden)
+        [40] MAX node, value = 4.0  (subtree hidden)
+        [60] MAX node, value = 0.0  (subtree hidden)
+    [60] MIN node, value = 8.0
+        [20] MAX node, value = 22.0  (subtree hidden)
+        [40] MAX node, value = 12.0  (subtree hidden)
+        [60] MAX node, value = 8.0  (subtree hidden)
+
+Tic-Tac-Toe  : {"minimax": {"value": 0, "move": 0, "nodes": 549946, "ms": 4054.05}, "alphabeta": {"value": 0, "move": 0, "nodes": 18297, "ms": 59.24}, "saved_pct": 96.7}
+[saved] outputs/m03_nodes.png
+
+======================================================================
+MODULE 4: Informed search and optimisation
+======================================================================
+Algorithm           Route  Cost (min)  Expanded
+      BFS       A-B-D-F-G       27.68        10
+      DFS A-B-D-E-C-J-H-G       68.38         8
+      UCS       A-C-E-F-G       27.35        10
+   Greedy       A-B-D-F-G       27.68         5
+       A*       A-C-E-F-G       27.35         7
+
+Hill climbing: A-B-D-E-C-J-H-G (68.38) -> A-C-E-F-G (27.35)
+TSP greedy : {'tour': ['A', 'B', 'F', 'H', 'I', 'A'], 'cost': 92.15}
+TSP A*     : {'tour': ['A', 'H', 'F', 'I', 'B', 'A'], 'cost': 82.96, 'expanded': 27}
+TSP brute  : {'tour': ['A', 'H', 'F', 'I', 'B', 'A'], 'cost': 82.96} (check: A* must match)
+
+8-Queens hill climbing: {'solution': [5, 1, 6, 0, 2, 4, 7, 3], 'restarts': 4, 'steps': 14}
+8-Puzzle (5, 0, 2, 1, 8, 3, 4, 7, 6): A* solves in 9 moves expanding 13 states; BFS expands 394
+
+        Algorithm                  Complete            Optimal                               Time         Space
+              BFS                       Yes  Fewest edges only                             O(b^d)        O(b^d)
+              DFS Yes (finite, visited set)                 No                             O(b^m)         O(bm)
+              UCS                       Yes                Yes                      O(b^(1+C*/e)) O(b^(1+C*/e))
+Greedy Best-First   No (tree) / Yes (graph)                 No                             O(b^m)        O(b^m)
+               A*                       Yes Yes (admissible h) O(b^d) worst, far less in practice        O(b^d)
+    Hill Climbing         No (local maxima)                 No                           O(steps)          O(1)
+[saved] outputs/m04_astar.png
+[saved] outputs/m04_queens.png
+
+======================================================================
+MODULE 5: Expert system and fuzzy logic
+======================================================================
+Expert system trace:
+  R1: IF rain AND rush_hour THEN heavy_congestion (CF 0.81)
+  R2: IF accident_reported THEN road_blocked (CF 0.855)
+  R3: IF road_blocked THEN recommend_alternative_route (CF 0.769)
+  R4: IF heavy_congestion THEN extend_green_time (CF 0.648)
+  R5: IF ambulance_detected THEN give_signal_priority (CF 1.0)
+  R7: IF heavy_congestion AND road_blocked THEN send_traffic_police (CF 0.648)
+
+   Scenario  vehicles  density %  waiting s  Green time (s)               mode
+Low traffic        10         15          8            18.9              FUZZY
+     Medium        50         50         50            45.0              FUZZY
+       High        90         90        100            77.8              FUZZY
+  Emergency        50         50         50            90.0 EMERGENCY PRIORITY
+[saved] outputs/m05_membership.png
+[saved] outputs/m05_surface.png
+[saved] outputs/m05_setops.png
+
+======================================================================
+MODULE 6: Machine learning (SVM + K-Means) on the real I-94 data
+======================================================================
+Rows: 40,573  period: 2012-10-02 to 2018-09-30
+Levels from volume terciles: Low <= 2274 < Medium <= 4598 < High vehicles/hour
+SVM accuracy 0.869 on 8,115 held-out rows (4910 support vectors)
+[[2529  147   30]
+ [ 141 2056  508]
+ [   6  230 2468]]
+[saved] outputs/m06_svm_regions.png
+
+K-Means patterns:
+          rows  mean_volume  mean_hour  weekend_share                   pattern
+cluster                                                                        
+2        11156        830.1        2.9            0.4  Quiet (night / off-peak)
+1        13370       3648.5       16.6            0.6        Moderate (daytime)
+0        16047       4703.5       13.2            0.0      Busy (commute peaks)
+[saved] outputs/m06_kmeans.png
+
+======================================================================
+MODULE 7: Neural network (backpropagation) - next-hour congestion
+======================================================================
+One forward pass + one weight update: {"input": [-1.389, 0.0, 1.0], "hidden": [0.0, 0.49, 1.793, 0.0], "output": [0.251, 0.686, 0.064], "target": "Low", "loss_before": 1.384, "loss_after": 0.1991, "weights_before": [1.326, -0.499, -0.431, -0.876], "weights_after": [1.326, -0.18, -0.285, -0.876]}
+Perceptron (Low vs High): accuracy 1.000, epochs to converge 1
+ANN [9, 16, 8, 3]: test accuracy 0.939 (persistence baseline 0.798, majority 0.328)
+[[2439   48    1]
+ [  84 2256  232]
+ [   0   96 2441]]
+[saved] outputs/m07_training.png
+
+======================================================================
+MODULE 8: Reinforcement learning (Q-learning signal agent)
+======================================================================
+                           avg_queue  emergency_delay_steps  switches   reward
+Fixed-time (8-step cycle)      12.16                  14.44     25.00  1207.82
+Q-learning agent                8.89                   3.66     63.68  1746.65
+
+Learned decisions:
+                              Situation Learned decision  Q(keep)  Q(switch)
+NS green, NS queue empty, EW queue long     SWITCH green    157.8      199.1
+NS green, NS queue long, EW queue short       KEEP green    198.8      180.1
+EW green, EW queue empty, NS queue long     SWITCH green    170.8      191.5
+           Both queues medium, NS green       KEEP green    152.1      130.2
+      Emergency vehicle on EW, NS green       KEEP green    137.5      134.3
+      Emergency vehicle on NS, NS green       KEEP green    156.6      134.4
+
+Q-table: 216 visited states saved to outputs/m08_q_table.csv
+[saved] outputs/m08_reward.png
+[saved] outputs/m08_comparison.png
+
+======================================================================
+MODULE 9: Computer vision (YOLO vehicle detection) and robotics
+======================================================================
+           image  car  motorcycle  bus  truck  total  pcu traffic  fuzzy green (s)
+    city_bus.jpg    0           0    1      0      1  3.0     Low             19.5
+  street_bus.jpg    0           0    1      0      1  3.0     Low             19.5
+ street_cars.jpg    7           0    0      0      7  7.0  Medium             45.0
+street_mixed.jpg    2           2    0      0      4  2.8     Low             20.0
+[saved] outputs/m09_*_detected.jpg   (note: no ground-truth labels, so accuracy is checked by eye, not measured)
+
+Robot (A* + sensing + re-planning), 5 random city scenarios:
+[saved] outputs/m09_robot.png
+ seed  reached goal  steps  best possible  re-plans
+    0          True     34             32         3
+    1          True     43             39         2
+    2          True     46             42         2
+    3          True     42             40         2
+    4          True     35             33         3
+
+======================================================================
+MODULE 10: Data science (collection -> preprocessing -> analysis -> visualisation -> ML)
+======================================================================
+Preprocessing (real problems found in the raw file):
+  - Remove duplicate timestamps: 7,629  ->  keep first reading per hour
+  - 0 K temperature (sensor sentinel): 10  ->  replace by that month's median
+  - Rain above 100 mm/h (impossible): 1  ->  set to 0
+  - Zero-volume hours (outage): 2  ->  drop
+  - Missing hours in the 6-year span: 11,978  ->  kept as gaps (not invented)
+  - Derived features: 4  ->  day of week, temperature in C, congestion level, density % of capacity
+  rows: 48,204 raw -> 40,573 clean
+
+Analysis: {"total_vehicles": 133518143, "avg_hourly": 3291, "avg_density_pct": 49.0, "capacity_veh_per_h": 6713, "peak_hours": [{"hour": 16, "avg": 5708}, {"hour": 17, "avg": 5350}, {"hour": 15, "avg": 5271}], "quietest_hour": 3, "busiest_day": "Fri", "quietest_day": "Sun", "weekday_vs_weekend_pct": 36, "congestion_share": {"Low": 33.3, "Medium": 33.3, "High": 33.3}, "rain_effect_pct": -1.4}
+
+SQL (SQLite database data/smartcity.db):
+  Top 3 peak hours: [{'hour': 16, 'avg_veh': 5709.0}, {'hour': 17, 'avg_veh': 5351.0}, {'hour': 15, 'avg_veh': 5272.0}]
+  Average by day of week: [{'dayofweek': 0, 'avg_veh': 3314.0}, {'dayofweek': 1, 'avg_veh': 3535.0}, {'dayofweek': 2, 'avg_veh': 3608.0}, {'dayofweek': 3, 'avg_veh': 3654.0}, {'dayofweek': 4, 'avg_veh': 3675.0}, {'dayofweek': 5, 'avg_veh': 2824.0}, {'dayofweek': 6, 'avg_veh': 2426.0}]
+  High-congestion share by year: [{'year': 2012, 'pct_high': 32.7}, {'year': 2013, 'pct_high': 34.1}, {'year': 2014, 'pct_high': 32.7}, {'year': 2015, 'pct_high': 33.1}, {'year': 2016, 'pct_high': 30.2}, {'year': 2017, 'pct_high': 35.6}, {'year': 2018, 'pct_high': 33.9}]
+  Heavy rain vs dry (avg vehicles): [{'heavy_rain': 0, 'avg_veh': 3293.0, 'hours': 40205}, {'heavy_rain': 1, 'avg_veh': 3001.0, 'hours': 368}]
+
+Feature importance (gradient boosting, test acc 0.945):
+  volume_now   0.373
+  hour_cos     0.242
+  hour_sin     0.114
+  dow_sin      0.014
+  dow_cos      0.007
+
+Model performance: {'SVM (same-hour level)': 0.8691, 'ANN (next-hour level)': 0.9393, 'Baseline: next hour = this hour': 0.7981}
+[saved] outputs/m10_dashboard.png

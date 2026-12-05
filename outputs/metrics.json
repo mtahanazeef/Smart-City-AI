@@ -1,0 +1,5 @@
+{
+  "svm_accuracy": 0.8691,
+  "ann_accuracy": 0.9393,
+  "persistence_baseline": 0.7981
+}

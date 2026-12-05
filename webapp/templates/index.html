@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart City AI - Pakistan</title>
+<script>(function(){try{var t=localStorage.getItem("theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">&#9672;</span>
+    <div><h1>Smart City AI</h1><p>Traffic AI for Pakistan&rsquo;s 55 major cities &middot; traffic pattern from real I-94 data (proxy)</p></div></div>
+  <div class="hright"><nav id="tabs">
+    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="route">Route planner</button>
+    <button data-tab="signal">Signal control</button>
+    <button data-tab="forecast">Forecast</button>
+    <button data-tab="vision">Vision</button>
+    <button data-tab="robot">Robot</button>
+    <button data-tab="data">Data science</button>
+    <button data-tab="learning">Learning</button>
+    <button data-tab="about">About</button>
+  </nav><button id="themeBtn" type="button" aria-label="Switch between light and dark mode" title="Switch light / dark"></button></div>
+</header>
+<main>
+<section id="overview" class="tab on">
+  <div class="card notice"><b>About the data.</b> Cities, highways and populations are Pakistan&rsquo;s. No open hourly Pakistani traffic dataset was available when this was built, so the <i>time-of-day / weekday / weather traffic pattern</i> comes from <b>40,573 cleaned hourly counts on I-94 (Minnesota, USA)</b>, used as a stand-in. Swap in a Pakistani dataset (e.g. NHA / motorway toll counts) in <code>data/traffic.csv</code> and re-run to localise it.</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card"><h2>Average traffic by hour</h2><p class="sub">Vehicles per hour in the I-94 stand-in data, weekday vs weekend</p><div id="hourChart"></div></div>
+    <div class="card"><h2>How accurate are the AI models?</h2><p class="sub">Held-out test accuracy at predicting Low / Medium / High traffic</p><div id="modelBars"></div></div>
+  </div>
+  <div class="card"><h2>When is traffic worst?</h2><p class="sub">Average vehicles per hour by day and hour</p><div id="heat"></div></div>
+</section>
+
+<section id="route" class="tab">
+  <div class="layout">
+    <aside class="card controls">
+      <h2>Plan a trip</h2>
+      <label>From<select id="rFrom"></select></label>
+      <label>To<select id="rTo"></select></label>
+      <label>Search algorithm<select id="rAlgo"><option>A*</option><option>UCS</option><option>BFS</option><option>DFS</option><option>Greedy</option></select></label>
+      <div class="row"><label>Day<select id="rDow"></select></label><label>Weather<select id="rWx"></select></label></div>
+      <label>Hour of day: <b id="rHourV">8:00</b><input type="range" id="rHour" min="0" max="23" value="8"></label>
+      <label class="chk"><input type="checkbox" id="rLive"> Override current volume: <b id="rVolV"></b></label>
+      <input type="range" id="rVol" min="0" max="7300" step="50" value="3000" disabled>
+      <label class="chk"><input type="checkbox" id="rEmerg"> Emergency vehicle (siren)</label>
+      <p class="hint">Click a road on the map to close it (flood / accident / roadworks). Click again to reopen.</p>
+      <button id="rClear" class="ghost">Reopen all roads</button>
+      <hr>
+      <h3>Delivery tour</h3>
+      <p class="hint">Add up to 6 cities; the AI finds the quickest loop starting from "From".</p>
+      <select id="stopAdd"></select><div id="stops" class="chips" style="margin-top:8px"></div>
+      <button id="rTour">Plan delivery tour</button>
+    </aside>
+    <div class="stack">
+      <div class="card"><div id="routeSummary" class="summary"></div><div id="map"></div>
+        <div class="legend"><span><i style="background:#2e9e5b"></i>free flowing</span><span><i style="background:#e0a100"></i>slow</span><span><i style="background:#d64545"></i>congested</span><span><i style="background:#1a5fd0"></i>chosen route</span><span><i class="x"></i>closed road</span><span>Real OpenStreetMap: scroll to zoom, drag to pan</span><button id="mapReset" class="ghost" style="padding:3px 10px;font-size:12px">Reset view</button></div></div>
+      <div class="card"><h2>Compare algorithms on this trip</h2><div id="cmp"></div></div>
+      <div class="card" id="tourCard" hidden><h2>Delivery tour</h2><div id="tour"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="signal" class="tab">
+  <div class="layout">
+    <aside class="card controls">
+      <h2>Intersection sensors</h2>
+      <div class="presets"><button class="ghost" data-p="10,15,8">Quiet</button><button class="ghost" data-p="50,50,50">Normal</button><button class="ghost" data-p="90,90,100">Rush hour</button></div>
+      <label>Vehicles in queue: <b id="sVehV"></b><input type="range" id="sVeh" min="0" max="100" value="50"></label>
+      <label>Road density %: <b id="sDenV"></b><input type="range" id="sDen" min="0" max="100" value="50"></label>
+      <label>Waiting time (s): <b id="sWaitV"></b><input type="range" id="sWait" min="0" max="120" value="50"></label>
+      <label class="chk"><input type="checkbox" id="sEm"> Ambulance detected</label>
+      <label class="chk"><input type="checkbox" id="sAcc"> Accident reported</label>
+      <label class="chk"><input type="checkbox" id="sEvt"> Big event nearby</label>
+      <div class="row"><label>Day<select id="sDow"></select></label><label>Weather<select id="sWx"></select></label></div>
+      <label>Hour: <b id="sHourV">8:00</b><input type="range" id="sHour" min="0" max="23" value="8"></label>
+    </aside>
+    <div class="stack">
+      <div class="card"><h2>Decision</h2><div id="sOut"></div></div>
+      <div class="grid2"><div class="card"><h2>Fuzzy reasoning</h2><p class="sub">Degree to which each reading belongs to each fuzzy set</p><div id="sFuzzy"></div></div>
+      <div class="card"><h2>Expert-system alerts</h2><p class="sub">Rules fired, with certainty factors</p><div id="sAlerts"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="forecast" class="tab">
+  <div class="card"><div class="row wide"><label>Day<select id="fDow"></select></label><label>Weather<select id="fWx"></select></label></div>
+  <h2>Neural-network traffic forecast</h2><p class="sub">Bar = typical vehicles per hour for the real data; colour = congestion level the network predicts for the following hour</p>
+  <div id="fChart"></div></div>
+</section>
+
+<section id="learning" class="tab">
+  <div class="card"><h2>Reinforcement learning: a signal that learns</h2>
+  <p class="sub">A Q-learning agent trained for 3,000 simulated days against a fixed-timer signal. Both face identical, unseen demand.</p>
+  <div id="rlCurve"></div><div id="rlTable"></div><h3>What it learned</h3><div id="rlDec"></div></div>
+</section>
+
+<section id="vision" class="tab">
+  <div class="layout">
+    <aside class="card controls">
+      <h2>Vehicle detection</h2>
+      <p class="hint">A pretrained YOLOv5-nano network finds cars, buses, motorcycles and trucks in a camera image (rickshaws need a custom-trained model, see the vehicle detection guide). Pick a sample or upload your own photo (JPG/PNG, up to 8 MB).</p>
+      <label>Sample images<select id="vSample"></select></label>
+      <label>Or upload a photo<input type="file" id="vFile" accept="image/jpeg,image/png"></label>
+      <label class="chk"><input type="checkbox" id="vAcc"> Accurate mode (tiles + flip: finds small / far vehicles, 4-8x slower)</label>
+      <p class="hint">Your image is processed on this server and not stored.</p>
+    </aside>
+    <div class="stack"><div class="card"><div id="vOut"><p class="hint">Loading...</p></div></div></div>
+  </div>
+</section>
+
+<section id="robot" class="tab">
+  <div class="card"><h2>Autonomous emergency robot</h2>
+  <p class="sub">It receives a destination, plans a route with A*, drives, senses obstacles that were <b>not</b> on its map (red), re-plans, and reaches the destination.</p>
+  <div class="row wide"><button id="rbNew">New random scenario</button><button id="rbPlay" class="ghost">Replay</button></div>
+  <div id="rbStats" class="summary"></div><canvas id="rbCanvas" width="960" height="600"></canvas>
+  <div class="legend"><span><i style="background:#7a8699"></i>buildings (known)</span><span><i style="background:#d64545"></i>hidden obstacle</span><span><i style="background:#9aa5b8"></i>first plan</span><span><i style="background:#1a5fd0"></i>actual drive</span></div>
+  <div id="rbLog" class="hint"></div></div>
+</section>
+
+<section id="data" class="tab">
+  <div id="dsOut"><div class="card"><p class="hint">Loading...</p></div></div>
+</section>
+
+<section id="about" class="tab">
+  <div class="card prose">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Network</b> &ndash; 55 Pakistani cities in every province (plus Islamabad, AJK and Gilgit-Baltistan) joined by 77 real motorway, national-highway and mountain-road links (M-2, M-9, N-5, N-25, KKH...).</li>
+      <li><b>Traffic pattern</b> &ndash; 40,573 cleaned hourly counts (I-94, USA) with weather train a neural network (backpropagation) to forecast next-hour congestion.</li>
+      <li><b>Routing</b> &ndash; the forecast slows each road (BPR delay) and adds a transit delay in big cities; BFS, DFS, UCS, Greedy and A* search the network.</li>
+      <li><b>Signals</b> &ndash; fuzzy logic turns queue, density and waiting time into a green time; an expert system raises alerts.</li>
+      <li><b>Learning</b> &ndash; a Q-learning agent learns signal timing from rewards.</li>
+      <li><b>Vision &amp; robot</b> &ndash; YOLO counts vehicles in camera images and feeds the fuzzy signal; a robot plans and re-plans around obstacles.</li>
+      <li><b>Data science</b> &ndash; a SQLite-backed pipeline cleans the real data and shows what drives congestion.</li>
+    </ol>
+    <h2>Honest limits</h2>
+    <ul>
+      <li><b>Traffic data is American.</b> The time-of-day pattern is I-94 (Minnesota), a stand-in for Pakistan. Real Pakistani counts would change the forecast.</li>
+      <li>55 major cities, not every town. Add more with one line each in <code>modules/realcity.py</code>.</li>
+      <li>Coordinates and populations are approximate; road lengths are computed (key motorways use known lengths), typically within 10&ndash;15% of reality.</li>
+      <li>Delay uses an assumed BPR-style formula, not calibrated per road. Times are indicative, not navigation-grade. Real Pakistani factors (floods, fog, Friday prayers, toll plazas) are not modelled.</li>
+      <li>The signal-learning and robot demos run in simulators, not on real intersections or hardware.</li>
+      <li>Vehicle counts from a single photo are a snapshot, not a measured flow, and no labelled ground truth was available to score detection accuracy.</li>
+    </ul>
+    <p class="hint">Built with Python, NumPy, scikit-learn, scikit-fuzzy, Flask. Dataset: Metro Interstate hourly traffic volume (I-94). Vehicle detector: YOLOv5n (Ultralytics, COCO). Sample photos: public GitHub test images; map: OpenStreetMap contributors.</p>
+  </div>
+</section>
+</main>
+<div id="toast" role="status"></div>
+<script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
