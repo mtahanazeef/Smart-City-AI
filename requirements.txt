@@ -3,5 +3,8 @@ pandas
 matplotlib
 scikit-learn
 scikit-fuzzy
+scipy
 packaging
 flask
+opencv-python-headless
+gunicorn
