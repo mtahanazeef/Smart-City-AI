@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.egg-info/
+
+# Training workspace (large, your own photos/videos)
+runs/
+dataset/
+videos/
+*.pt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Generated at run time, rebuilt automatically
+outputs/rl_cache.json
+data/smartcity.db

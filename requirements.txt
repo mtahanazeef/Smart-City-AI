@@ -4,6 +4,7 @@ matplotlib
 scikit-learn
 scikit-fuzzy
 scipy
+networkx
 packaging
 flask
 opencv-python-headless
