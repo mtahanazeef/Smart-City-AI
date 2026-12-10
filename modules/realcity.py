@@ -129,7 +129,18 @@ def urban_delay_min(code, load, severity=1.0):
     return 3.0 * math.sqrt(POP[code]) * load * severity
 
 
-def build_graph(load=0.0, emergency=False, blocked=()):
+def road_factor(e, effects):
+    """Extra slow-down on one road from Pakistan conditions (fog only on the plains, monsoon on all roads)."""
+    if not effects:
+        return 1.0
+    x = effects.get("road_mult", {}).get(e["class"], 1.0) * effects.get("edge_mult", {}).get(e["id"], 1.0)   # + community reports
+    fog = effects.get("fog_provinces")
+    if fog and not (PROVINCE[e["u"]] in fog or PROVINCE[e["v"]] in fog):
+        return effects.get("edge_mult", {}).get(e["id"], 1.0)
+    return x
+
+
+def build_graph(load=0.0, emergency=False, blocked=(), effects=None):
     """Adjacency {city: [(neighbour, minutes, edge_id), ...]} for the current traffic load.
     Emergency vehicles feel only ~35% of congestion and urban delay (sirens, cleared lanes)."""
     blocked, sev = set(blocked), (0.35 if emergency else 1.0)
@@ -139,7 +150,11 @@ def build_graph(load=0.0, emergency=False, blocked=()):
             continue
         m = congestion_multiplier(load, e["load_share"], sev)
         urban = (urban_delay_min(e["u"], load, sev) + urban_delay_min(e["v"], load, sev)) / 2
-        minutes = round(e["free_flow_min"] * m * (0.9 if emergency else 1.0) + urban, 3)
+        road_x = urban_x = 1.0
+        if effects:                       # Pakistan conditions (fog, monsoon, Friday prayer) - see modules/pk_factors.py
+            road_x = road_factor(e, effects)
+            urban_x = effects.get("urban_mult", 1.0)
+        minutes = round(e["free_flow_min"] * m * road_x * (0.9 if emergency else 1.0) + urban * urban_x, 3)
         g[e["u"]].append((e["v"], minutes, e["id"]))
         g[e["v"]].append((e["u"], minutes, e["id"]))
     return g

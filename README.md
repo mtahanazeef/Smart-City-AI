@@ -83,3 +83,18 @@ Deploy: `pip install gunicorn && gunicorn -w 1 -b 0.0.0.0:8000 webapp.app:app`.
 * The stock COCO model cannot see rickshaws / Qingqi / loader rickshaws. `tools/` contains the full workflow
   (extract frames -> pre-label -> split -> train -> evaluate) and the site auto-loads `data/models/vehicles_pk.onnx`.
 * Read `docs/VEHICLE_DETECTION_GUIDE.md`. No rickshaw model is shipped; it needs your labelled photos.
+
+## Deploying / GitHub
+See `docs/DEPLOYMENT.md` (GitHub steps, Render, Docker, VPS, Hugging Face Spaces; Procfile/Dockerfile/render.yaml included).
+
+## Real-user features (added later)
+
+- **Pakistan conditions** (`modules/pk_factors.py`): Friday prayer, Ramadan, fog (Punjab/KP, winter) and monsoon effects. These are expert assumptions, not fitted values.
+- **Best time to leave**: `/api/departures` scores each hour of the day for a trip; the website draws the chart and recommends a departure.
+- **Share**: copy a trip summary or a link that reopens the same plan.
+- **Urdu (RTL)** via `webapp/static/i18n.js`, light/dark themes.
+- **PWA**: `manifest.webmanifest`, `sw.js`, icons. `/healthz` for monitoring.
+- **Tests**: `pip install -r requirements-dev.txt && pytest` (19 tests).
+- **Community**: road reports (`/api/report`), trip feedback with live error statistics (`/api/feedback`), and live weather from Open-Meteo (`/api/weather`). Data is stored in `data/community.db`; on Render's free tier this is wiped on each deploy, so set `SMARTCITY_COMMUNITY_DB` to a persistent-disk path for real use.
+- **3-day traffic simulation**: `/api/simulation` and the "3-day traffic" tab show simulated cars, buses, trucks, motorcycles and rickshaws travelling between cities for 72 hours. Their number and speed follow the hourly forecast; the vehicle mix is assumed. It is a simulation, not live tracking.
+- **Delivery robot on the real road network** (`modules/robot_network.py`, `/api/robot2`): A* planning, sensing only the roads leaving the current city, hidden closures found on arrival, re-planning, fuel range with refuel stops, multi-stop trips, and a comparison with a robot that knew every closure. The original grid robot is kept in a collapsible panel.

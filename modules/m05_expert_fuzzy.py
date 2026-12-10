@@ -47,6 +47,12 @@ def build_traffic_expert_system():
     es.rule("R7", ["heavy_congestion", "road_blocked"], "send_traffic_police", 0.8)
     es.rule("R8", ["school_zone", "school_hours"], "short_cycle_pedestrian_priority", 0.9)
     es.rule("R9", ["big_event"], "heavy_congestion", 0.7)
+    # Pakistan rules (expert assumptions, see modules/pk_factors.py)
+    es.rule("R10", ["fog"], "reduce_speed_limit", 0.9)
+    es.rule("R11", ["fog"], "switch_on_hazard_advisory", 0.85)
+    es.rule("R12", ["monsoon"], "warn_flooded_underpasses", 0.8)
+    es.rule("R13", ["monsoon", "rush_hour"], "heavy_congestion", 0.85)
+    es.rule("R14", ["friday_prayer"], "extend_green_near_mosques", 0.8)
     return es
 
 

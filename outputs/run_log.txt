@@ -39,7 +39,7 @@ Vacuum world: start (A,dirty,dirty) -> actions ['Suck', 'Right', 'Suck'] -> ('B'
 ======================================================================
 MODULE 3: Adversarial search (Minimax vs Alpha-Beta)
 ======================================================================
-Traffic duel : {"minimax": {"value": 8.0, "move": 60, "nodes": 121, "ms": 0.5}, "alphabeta": {"value": 8.0, "move": 60, "nodes": 117, "ms": 0.62}, "saved_pct": 3.3}
+Traffic duel : {"minimax": {"value": 8.0, "move": 60, "nodes": 121, "ms": 1.16}, "alphabeta": {"value": 8.0, "move": 60, "nodes": 117, "ms": 1.11}, "saved_pct": 3.3}
 
 Game tree (green times in seconds; X = pruned):
 MAX node, value = 8.0
@@ -56,7 +56,7 @@ MAX node, value = 8.0
         [40] MAX node, value = 12.0  (subtree hidden)
         [60] MAX node, value = 8.0  (subtree hidden)
 
-Tic-Tac-Toe  : {"minimax": {"value": 0, "move": 0, "nodes": 549946, "ms": 4054.05}, "alphabeta": {"value": 0, "move": 0, "nodes": 18297, "ms": 59.24}, "saved_pct": 96.7}
+Tic-Tac-Toe  : {"minimax": {"value": 0, "move": 0, "nodes": 549946, "ms": 3891.42}, "alphabeta": {"value": 0, "move": 0, "nodes": 18297, "ms": 61.27}, "saved_pct": 96.7}
 [saved] outputs/m03_nodes.png
 
 ======================================================================

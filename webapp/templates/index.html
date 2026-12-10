@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f1b2d"><link rel="icon" href="{{ url_for('static', filename='icon-192.png') }}"><link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart City AI - Pakistan</title>
 <script>(function(){try{var t=localStorage.getItem("theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script>
@@ -19,16 +20,18 @@
     <button data-tab="signal">Signal control</button>
     <button data-tab="forecast">Forecast</button>
     <button data-tab="vision">Vision</button>
+    <button data-tab="sim">3-day traffic</button>
     <button data-tab="robot">Robot</button>
     <button data-tab="data">Data science</button>
     <button data-tab="learning">Learning</button>
     <button data-tab="about">About</button>
-  </nav><button id="themeBtn" type="button" aria-label="Switch between light and dark mode" title="Switch light / dark"></button></div>
+  </nav><button id="langBtn" type="button" aria-label="Switch language English / Urdu" title="English / اردو">اردو</button><button id="themeBtn" type="button" aria-label="Switch between light and dark mode" title="Switch light / dark"></button></div>
 </header>
 <main>
 <section id="overview" class="tab on">
   <div class="card notice"><b>About the data.</b> Cities, highways and populations are Pakistan&rsquo;s. No open hourly Pakistani traffic dataset was available when this was built, so the <i>time-of-day / weekday / weather traffic pattern</i> comes from <b>40,573 cleaned hourly counts on I-94 (Minnesota, USA)</b>, used as a stand-in. Swap in a Pakistani dataset (e.g. NHA / motorway toll counts) in <code>data/traffic.csv</code> and re-run to localise it.</div>
   <div class="kpis" id="kpis"></div>
+  <div class="card" id="pkCard" hidden></div>
   <div class="grid2">
     <div class="card"><h2>Average traffic by hour</h2><p class="sub">Vehicles per hour in the I-94 stand-in data, weekday vs weekend</p><div id="hourChart"></div></div>
     <div class="card"><h2>How accurate are the AI models?</h2><p class="sub">Held-out test accuracy at predicting Low / Medium / High traffic</p><div id="modelBars"></div></div>
@@ -44,10 +47,13 @@
       <label>To<select id="rTo"></select></label>
       <label>Search algorithm<select id="rAlgo"><option>A*</option><option>UCS</option><option>BFS</option><option>DFS</option><option>Greedy</option></select></label>
       <div class="row"><label>Day<select id="rDow"></select></label><label>Weather<select id="rWx"></select></label></div>
+      <button id="rLiveWx" class="ghost" type="button">Use live weather for the start city</button>
       <label>Hour of day: <b id="rHourV">8:00</b><input type="range" id="rHour" min="0" max="23" value="8"></label>
       <label class="chk"><input type="checkbox" id="rLive"> Override current volume: <b id="rVolV"></b></label>
       <input type="range" id="rVol" min="0" max="7300" step="50" value="3000" disabled>
       <label class="chk"><input type="checkbox" id="rEmerg"> Emergency vehicle (siren)</label>
+      <label class="chk"><input type="checkbox" id="rRam"> Ramadan timings</label>
+      <button id="rNow" class="ghost" type="button">Use today &amp; now</button>
       <p class="hint">Click a road on the map to close it (flood / accident / roadworks). Click again to reopen.</p>
       <button id="rClear" class="ghost">Reopen all roads</button>
       <hr>
@@ -57,8 +63,18 @@
       <button id="rTour">Plan delivery tour</button>
     </aside>
     <div class="stack">
-      <div class="card"><div id="routeSummary" class="summary"></div><div id="map"></div>
-        <div class="legend"><span><i style="background:#2e9e5b"></i>free flowing</span><span><i style="background:#e0a100"></i>slow</span><span><i style="background:#d64545"></i>congested</span><span><i style="background:#1a5fd0"></i>chosen route</span><span><i class="x"></i>closed road</span><span>Real OpenStreetMap: scroll to zoom, drag to pan</span><button id="mapReset" class="ghost" style="padding:3px 10px;font-size:12px">Reset view</button></div></div>
+      <div class="card"><div id="advisory"></div><div id="routeSummary" class="summary"></div><div class="share"><button id="shCopy" class="ghost" type="button">Copy trip summary</button><button id="shWa" class="ghost" type="button">Send on WhatsApp</button><button id="shLink" class="ghost" type="button">Copy link</button></div><div id="rNotes"></div><div id="map"></div>
+        <div class="legend"><span><i style="background:#2e9e5b"></i>free flowing</span><span><i style="background:#e0a100"></i>slow</span><span><i style="background:#d64545"></i>congested</span><span><i style="background:#1a5fd0"></i>chosen route</span><span><i class="x"></i>closed road</span><span><i class="dot" style="background:#2e9e5b"></i><i class="dot" style="background:#e0a100"></i><i class="dot" style="background:#d64545"></i>city delay now</span><span>Real OpenStreetMap: scroll to zoom, drag to pan</span><button id="mapReset" class="ghost" style="padding:3px 10px;font-size:12px">Reset view</button></div></div>
+      <div class="card" id="communityCard"><h2>Help other drivers</h2>
+        <p class="sub">Seen a problem on this route? Reports slow the road down for the next few hours; a flood or closure reported by two different people closes it.</p>
+        <div class="row"><label>Road<select id="cRoad"></select></label><label>Problem<select id="cKind"><option value="jam">Heavy jam</option><option value="accident">Accident</option><option value="flood">Flooded road</option><option value="closure">Closed / roadworks</option></select></label></div>
+        <button id="cSend" type="button">Report problem</button>
+        <div id="cActive" class="hint" style="margin-top:10px"></div><hr>
+        <h3>Was the estimate right?</h3>
+        <p class="sub">After your trip, tell us how long it really took. We use this to measure the model's error on real Pakistani trips.</p>
+        <div class="row"><label>Actual time (minutes)<input id="fbMin" type="number" min="1" max="3000" inputmode="numeric"></label><button id="fbSend" type="button" style="align-self:end">Send</button></div>
+        <div id="fbStats" class="hint" style="margin-top:8px"></div></div>
+      <div class="card" id="bestCard"><h2>Best time to leave</h2><p class="sub">Travel time for this trip if you set off at each hour (model estimate for the chosen day and weather)</p><div id="bestTxt"></div><div id="bestChart"></div></div>
       <div class="card"><h2>Compare algorithms on this trip</h2><div id="cmp"></div></div>
       <div class="card" id="tourCard" hidden><h2>Delivery tour</h2><div id="tour"></div></div>
     </div>
@@ -76,6 +92,7 @@
       <label class="chk"><input type="checkbox" id="sEm"> Ambulance detected</label>
       <label class="chk"><input type="checkbox" id="sAcc"> Accident reported</label>
       <label class="chk"><input type="checkbox" id="sEvt"> Big event nearby</label>
+      <label class="chk"><input type="checkbox" id="sRam"> Ramadan timings</label>
       <div class="row"><label>Day<select id="sDow"></select></label><label>Weather<select id="sWx"></select></label></div>
       <label>Hour: <b id="sHourV">8:00</b><input type="range" id="sHour" min="0" max="23" value="8"></label>
     </aside>
@@ -89,6 +106,7 @@
 
 <section id="forecast" class="tab">
   <div class="card"><div class="row wide"><label>Day<select id="fDow"></select></label><label>Weather<select id="fWx"></select></label></div>
+  <label class="chk" style="margin:0 0 10px"><input type="checkbox" id="fRam"> Ramadan timings</label><div id="fNotes"></div>
   <h2>Neural-network traffic forecast</h2><p class="sub">Bar = typical vehicles per hour for the real data; colour = congestion level the network predicts for the following hour</p>
   <div id="fChart"></div></div>
 </section>
@@ -113,13 +131,51 @@
   </div>
 </section>
 
+<section id="sim" class="tab">
+  <div class="layout">
+    <aside class="card controls">
+      <h2>3-day traffic simulation</h2>
+      <p class="hint">Simulated cars, buses, trucks, motorcycles and rickshaws drive between cities. Their number and speed follow the model's hourly forecast. This is a simulation, not live tracking.</p>
+      <div class="row"><label>Start day<select id="mDow"></select></label><label>Weather<select id="mWx"></select></label></div>
+      <label class="chk"><input type="checkbox" id="mRam"> Ramadan timings</label>
+      <div class="share"><button id="mPlay" type="button">Pause</button><button id="mReset" class="ghost" type="button">Restart</button></div>
+      <label>Speed<select id="mSpeed"><option value="0.25">Slow (1 hour = 4 s)</option><option value="0.5" selected>Normal (1 hour = 2 s)</option><option value="1">Fast (1 hour = 1 s)</option><option value="2">Very fast</option></select></label>
+      <label>Time: <b id="mClock">-</b><input type="range" id="mSlide" min="0" max="71.9" step="0.1" value="0"></label>
+      <div id="mStats" class="stats-list"></div>
+      <div id="mNotes"></div>
+      <p class="hint" id="mAssume"></p>
+    </aside>
+    <div class="stack"><div class="card"><div id="simMap" style="height:560px"></div>
+      <div class="legend"><span><i style="background:#2e9e5b"></i>free flowing</span><span><i style="background:#e0a100"></i>slow</span><span><i style="background:#d64545"></i>congested</span><span><i class="dot" style="background:#2563eb"></i>car</span><span><i class="dot" style="background:#f59e0b"></i>bus</span><span><i class="dot" style="background:#7c3aed"></i>truck</span><span><i class="dot" style="background:#10b981"></i>motorcycle</span><span><i class="dot" style="background:#ef4444"></i>rickshaw</span></div></div></div>
+  </div>
+</section>
 <section id="robot" class="tab">
-  <div class="card"><h2>Autonomous emergency robot</h2>
-  <p class="sub">It receives a destination, plans a route with A*, drives, senses obstacles that were <b>not</b> on its map (red), re-plans, and reaches the destination.</p>
-  <div class="row wide"><button id="rbNew">New random scenario</button><button id="rbPlay" class="ghost">Replay</button></div>
-  <div id="rbStats" class="summary"></div><canvas id="rbCanvas" width="960" height="600"></canvas>
-  <div class="legend"><span><i style="background:#7a8699"></i>buildings (known)</span><span><i style="background:#d64545"></i>hidden obstacle</span><span><i style="background:#9aa5b8"></i>first plan</span><span><i style="background:#1a5fd0"></i>actual drive</span></div>
-  <div id="rbLog" class="hint"></div></div>
+  <div class="layout">
+    <aside class="card controls">
+      <h2>Delivery robot</h2>
+      <p class="hint">The robot plans with A*, but it can only see the roads leaving the city it is in. Some roads are secretly closed (flood, accident). It finds out on arrival and re-plans. It has limited fuel and must refuel in a city. Roads closed by user reports are known from the start.</p>
+      <label>Start<select id="rnFrom"></select></label>
+      <label>Destination 1<select id="rnS1"></select></label>
+      <label>Destination 2 (optional)<select id="rnS2"></select></label>
+      <label>Destination 3 (optional)<select id="rnS3"></select></label>
+      <div class="row"><label>Day<select id="rnDow"></select></label><label>Weather<select id="rnWx"></select></label></div>
+      <label>Leave at: <b id="rnHourV">8:00</b><input type="range" id="rnHour" min="0" max="23" value="8"></label>
+      <label>Fuel range (km)<select id="rnFuel"><option>500</option><option>700</option><option selected>900</option><option>1200</option></select></label>
+      <label>Hidden closed roads: <b id="rnHazV">5</b><input type="range" id="rnHaz" min="0" max="10" value="5"></label>
+      <label class="chk"><input type="checkbox" id="rnShow"> Show the hidden closures from the start</label>
+      <div class="share"><button id="rnRun" type="button">New scenario</button><button id="rnReplay" class="ghost" type="button">Replay</button></div>
+    </aside>
+    <div class="stack"><div class="card"><div id="rnStats" class="summary"></div><div id="rnMap" style="height:520px"></div>
+      <div class="legend"><span><i style="background:#9aa5b8"></i>first plan</span><span><i style="background:#1a5fd0"></i>actual drive</span><span><i style="background:#d64545"></i>closure found</span><span><i class="dot" style="background:#e0a100"></i>refuel</span><span><i class="dot" style="background:#2e9e5b"></i>start</span></div>
+      <div id="rnLog" class="hint" style="margin-top:10px"></div></div>
+      <details class="card"><summary><b>Original grid-world robot demo</b></summary>
+        <p class="sub">It receives a destination, plans a route with A*, drives, senses obstacles that were <b>not</b> on its map (red), re-plans, and reaches the destination.</p>
+        <div class="row wide"><button id="rbNew">New random scenario</button><button id="rbPlay" class="ghost">Replay</button></div>
+        <div id="rbStats" class="summary"></div><canvas id="rbCanvas" width="960" height="600"></canvas>
+        <div class="legend"><span><i style="background:#7a8699"></i>buildings (known)</span><span><i style="background:#d64545"></i>hidden obstacle</span><span><i style="background:#9aa5b8"></i>first plan</span><span><i style="background:#1a5fd0"></i>actual drive</span></div>
+        <div id="rbLog" class="hint"></div></details>
+    </div>
+  </div>
 </section>
 
 <section id="data" class="tab">
@@ -153,6 +209,7 @@
 </main>
 <div id="toast" role="status"></div>
 <script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
